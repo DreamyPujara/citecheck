@@ -12,21 +12,43 @@ from collections import Counter
 from pathlib import Path
 
 CITE_RE = re.compile(r"\[([A-Za-z0-9_-]+)\]")
+ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+class InputError(ValueError):
+    """User-facing input problem safe to print from the CLI."""
 
 
 def load_manifest(path):
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    try:
+        raw = Path(path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise InputError(f"cannot read manifest: {exc}") from exc
+    if not raw.strip():
+        raise InputError("manifest is empty; expected a JSON list or {'sources': [...]}")
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise InputError(f"manifest is not valid JSON at line {exc.lineno} column {exc.colno}") from exc
     if isinstance(data, list):
         ids = data
     elif isinstance(data, dict) and isinstance(data.get("sources"), list):
         ids = [item.get("id") if isinstance(item, dict) else item for item in data["sources"]]
     else:
-        raise ValueError("manifest must be a JSON list of IDs or an object with sources")
+        raise InputError("manifest must be a JSON list of IDs or an object with a sources list")
+    if not ids:
+        raise InputError("manifest contains no source IDs")
     clean = []
-    for sid in ids:
+    for index, sid in enumerate(ids):
         if not isinstance(sid, str) or not sid.strip():
-            raise ValueError("source IDs must be non-empty strings")
-        clean.append(sid.strip())
+            raise InputError(f"source ID at index {index} must be a non-empty string")
+        sid = sid.strip()
+        if not ID_RE.fullmatch(sid):
+            raise InputError(f"source ID {sid!r} contains unsupported characters")
+        clean.append(sid)
+    duplicates = sorted(sid for sid, count in Counter(clean).items() if count > 1)
+    if duplicates:
+        raise InputError("manifest contains duplicate source IDs: " + ", ".join(duplicates))
     return clean
 
 
@@ -74,9 +96,12 @@ def main(argv=None):
     parser.add_argument("manifest", help="JSON manifest: list of IDs or {'sources':[{'id':'S1'}]}")
     args = parser.parse_args(argv)
     try:
-        answer = Path(args.answer).read_text(encoding="utf-8")
+        try:
+            answer = Path(args.answer).read_text(encoding="utf-8")
+        except OSError as exc:
+            raise InputError(f"cannot read answer: {exc}") from exc
         report = analyze(answer, load_manifest(args.manifest))
-    except (OSError, json.JSONDecodeError, ValueError) as exc:
+    except InputError as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, indent=2), file=sys.stderr)
         return 2
     print(json.dumps(report, indent=2, sort_keys=True))

@@ -16,17 +16,7 @@ The command prints JSON and exits `0` when the report is clean, `1` when citatio
 
 Answer: UTF-8 text with citations like `[S1]`, `[paper_2]`, or `[A-3]`.
 
-Manifest JSON can be either:
-
-```json
-["S1", "S2"]
-```
-
-or:
-
-```json
-{"sources": [{"id": "S1"}, {"id": "S2"}]}
-```
+Manifest JSON can be either `["S1", "S2"]` or `{"sources": [{"id": "S1"}]}`. Source IDs must be non-empty, unique strings using letters, numbers, `_`, or `-`. Empty files, empty manifests, malformed JSON, unsupported ID characters, and duplicate IDs produce exit code `2` with a JSON error on stderr.
 
 ## Report metrics
 
