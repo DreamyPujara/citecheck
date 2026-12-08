@@ -10,11 +10,17 @@ It does **not** verify whether the cited source supports the claim.
 python tool.py examples/answer.txt examples/manifest.json
 ```
 
+Or pipe a draft answer without creating a temporary file:
+
+```bash
+printf 'The draft cites one source [S1].\n' | python tool.py - examples/manifest.json
+```
+
 The command prints JSON and exits `0` when the report is clean, `1` when citation issues are found, and `2` for unreadable or invalid input.
 
 ## Input
 
-Answer: UTF-8 text with citations like `[S1]`, `[paper_2]`, or `[A-3]`.
+Answer: UTF-8 text with citations like `[S1]`, `[paper_2]`, or `[A-3]`. Use `-` as the answer path to read the answer from standard input.
 
 Manifest JSON can be either `["S1", "S2"]` or `{"sources": [{"id": "S1"}]}`. Source IDs must be non-empty, unique strings using letters, numbers, `_`, or `-`. Empty files, empty manifests, malformed JSON, unsupported ID characters, and duplicate IDs produce exit code `2` with a JSON error on stderr.
 

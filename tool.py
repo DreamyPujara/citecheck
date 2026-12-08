@@ -52,6 +52,15 @@ def load_manifest(path):
     return clean
 
 
+def read_answer(path):
+    if path == "-":
+        return sys.stdin.read()
+    try:
+        return Path(path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise InputError(f"cannot read answer: {exc}") from exc
+
+
 def context(text, start, end, radius=35):
     left = max(0, start - radius)
     right = min(len(text), end + radius)
@@ -92,15 +101,11 @@ def analyze(answer, manifest_ids):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Check answer citations against a local source manifest.")
-    parser.add_argument("answer", help="UTF-8 text file containing the answer to check")
+    parser.add_argument("answer", help="UTF-8 answer file, or '-' to read the answer from stdin")
     parser.add_argument("manifest", help="JSON manifest: list of IDs or {'sources':[{'id':'S1'}]}")
     args = parser.parse_args(argv)
     try:
-        try:
-            answer = Path(args.answer).read_text(encoding="utf-8")
-        except OSError as exc:
-            raise InputError(f"cannot read answer: {exc}") from exc
-        report = analyze(answer, load_manifest(args.manifest))
+        report = analyze(read_answer(args.answer), load_manifest(args.manifest))
     except InputError as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, indent=2), file=sys.stderr)
         return 2
